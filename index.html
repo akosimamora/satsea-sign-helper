@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>SatSea BIP-322 Signature Helper</title>
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --surface-2: #eceef1;
+        --ink: #16181d;
+        --ink-soft: #4c5260;
+        --line: #d8dce2;
+        --accent: #e07f00;
+        --accent-ink: #ffffff;
+        --ok: #157347;
+        --ok-bg: #e3f3ea;
+        --warn: #8a5a00;
+        --warn-bg: #fdf0d3;
+        --err: #b02a2a;
+        --err-bg: #fbe7e7;
+        --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1017;
+          --surface: #161b26;
+          --surface-2: #1e2534;
+          --ink: #eef1f6;
+          --ink-soft: #a7b0c0;
+          --line: #2b3446;
+          --accent: #f7931a;
+          --accent-ink: #1a1206;
+          --ok: #5fd598;
+          --ok-bg: #123325;
+          --warn: #f2c14e;
+          --warn-bg: #3a2f10;
+          --err: #ff8a8a;
+          --err-bg: #3d1a1a;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+      }
+      h1 {
+        font-size: 1.45rem;
+        line-height: 1.25;
+        margin: 4px 0 8px;
+        letter-spacing: -0.01em;
+      }
+      .lede { color: var(--ink-soft); margin: 0 0 20px; font-size: 0.98rem; }
+      .lede strong { color: var(--ink); }
+
+      .status {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 20px;
+        font-size: 0.93rem;
+      }
+      .status .dot {
+        flex: 0 0 auto;
+        width: 12px; height: 12px;
+        border-radius: 50%;
+        margin-top: 5px;
+        background: var(--warn);
+      }
+      .status.ok .dot { background: var(--ok); }
+      .status.err .dot { background: var(--err); }
+      .status p { margin: 0; }
+      .status .addr {
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        word-break: break-all;
+        color: var(--ink-soft);
+        margin-top: 2px;
+      }
+
+      section.step {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .step-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .step-num {
+        flex: 0 0 auto;
+        width: 28px; height: 28px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        font-size: 0.95rem;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .step-head h2 { font-size: 1.05rem; margin: 0; }
+      .step p.hint { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 10px; }
+      .step p.hint:last-child { margin-bottom: 0; }
+
+      textarea {
+        width: 100%;
+        font-family: var(--mono);
+        font-size: 0.86rem;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        resize: vertical;
+      }
+      textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+      #message { min-height: 168px; }
+      #signature { min-height: 104px; }
+
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+      button {
+        min-height: 48px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        color: var(--ink);
+        font-size: 0.98rem;
+        font-weight: 600;
+        padding: 10px 18px;
+        cursor: pointer;
+      }
+      button:active { transform: translateY(1px); }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        width: 100%;
+        font-size: 1.05rem;
+        min-height: 54px;
+      }
+      button:disabled { opacity: 0.55; cursor: wait; }
+      button.small { min-height: 40px; padding: 6px 14px; font-size: 0.9rem; }
+
+      .msg {
+        display: none;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 0.92rem;
+        margin-top: 12px;
+        overflow-wrap: anywhere;
+      }
+      .msg.show { display: block; }
+      .msg.ok { background: var(--ok-bg); color: var(--ok); }
+      .msg.warn { background: var(--warn-bg); color: var(--warn); }
+      .msg.err { background: var(--err-bg); color: var(--err); }
+
+      .sig-wrap { display: none; }
+      .sig-wrap.show { display: block; }
+
+      .safety {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.9rem;
+        color: var(--ink-soft);
+        background: var(--surface);
+      }
+      .safety strong { color: var(--ink); }
+      .safety ul { margin: 6px 0 0; padding-left: 18px; }
+      .safety li { margin: 3px 0; }
+      code { font-family: var(--mono); font-size: 0.85em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Tanda Tangan BIP-322 untuk Login SatSea</h1>
+      <p class="lede">
+        SatSea tidak menyediakan tombol hubung untuk dompet Binance, jadi signature-nya harus dibuat di sini lalu ditempel manual.
+        Halaman ini meminta dompet Binance menandatangani pesan login SatSea persis seperti yang tampil di situsnya.
+        <strong>Tanda tangan pesan ini hanya untuk login — tidak memindahkan BTC, tidak ada transaksi, tidak ada biaya.</strong>
+      </p>
+
+      <div class="status" id="walletStatus" role="status">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <p id="walletStatusText">Memeriksa dompet…</p>
+          <p class="addr" id="walletAddr" hidden></p>
+        </div>
+      </div>
+
+      <section class="step">
+        <div class="step-head"><span class="step-num">1</span><h2>Pesan dari SatSea</h2></div>
+        <p class="hint">
+          Kolom ini sudah terisi pesan dari SatSea terakhir. <strong>Nonce berubah setiap halaman SatSea dimuat ulang</strong> —
+          kalau kamu baru saja memuat ulang SatSea, salin pesan terbaru dari sana dan tempel di sini menggantikan isinya,
+          supaya signature-nya cocok dengan pesan yang sedang ditampilkan SatSea.
+        </p>
+        <textarea id="message" spellcheck="false" autocomplete="off">SatSea sign-in
+Site: https://satsea.xyz
+Network: mainnet
+Address: bc1qwl0xfykdtnn5jt6u7r0ecwqvq9dnpm333ur6rz
+Nonce: c01ddf6e5ed3dff4e35acf9899e03f3f
+Issued at: 2026-12-06T17:22:56Z</textarea>
+        <div class="btn-row">
+          <button type="button" class="small" id="copyMessage">Salin pesan</button>
+          <button type="button" class="small" id="pasteMessage">Tempel pesan terbaru</button>
+        </div>
+        <div class="msg warn" id="addrWarn"></div>
+      </section>
+
+      <section class="step">
+        <div class="step-head"><span class="step-num">2</span><h2>Tanda tangani di dompet</h2></div>
+        <p class="hint">
+          Buka halaman ini dari <strong>browser di dalam aplikasi Binance</strong> (tab Web3 / Discover), bukan dari Chrome biasa —
+          di luar aplikasi Binance, dompetnya tidak terdeteksi. Pastikan akun Bitcoin yang aktif adalah alamat
+          <code>bc1q…r6rz</code> yang dapat spot Satlings itu.
+        </p>
+        <button type="button" class="primary" id="signBtn">Tanda tangani dengan dompet Binance</button>
+        <div class="msg" id="signMsg"></div>
+      </section>
+
+      <section class="step">
+        <div class="step-head"><span class="step-num">3</span><h2>Salin signature, tempel ke SatSea</h2></div>
+        <div class="sig-wrap" id="sigWrap">
+          <textarea id="signature" readonly spellcheck="false" placeholder="Signature muncul di sini setelah kamu menyetujui tanda tangan di dompet."></textarea>
+          <div class="btn-row">
+            <button type="button" id="copySig">Salin signature</button>
+          </div>
+          <p class="hint" style="margin-top:10px">
+            Kembali ke halaman SatSea → <em>Other Bitcoin wallet</em> → tempel ke kolom <strong>Signature</strong> → ketuk <strong>Sign in</strong>.
+            Lakukan segera: nonce bisa kedaluwarsa kalau halaman SatSea dimuat ulang.
+          </p>
+        </div>
+        <p class="hint" id="sigPlaceholder">Signature akan muncul di sini setelah langkah 2 selesai.</p>
+      </section>
+
+      <div class="safety">
+        <strong>Yang perlu kamu tahu:</strong>
+        <ul>
+          <li>Halaman ini tidak pernah meminta seed phrase atau private key, dan tidak bisa memindahkan dana — yang diminta ke dompet hanya tanda tangan atas teks di langkah 1.</li>
+          <li>Periksa teks yang muncul di prompt dompet sebelum menyetujui: harus sama persis dengan pesan di langkah 1, dan situsnya <code>satsea.xyz</code>.</li>
+          <li>Kalau alamat di pesan berbeda dari akun Bitcoin yang aktif di dompet, tanda tangannya akan ditolak SatSea — samakan dulu akunnya.</li>
+        </ul>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var EXPECTED_ADDRESS = "bc1qwl0xfykdtnn5jt6u7r0ecwqvq9dnpm333ur6rz";
+
+        var statusBox = document.getElementById("walletStatus");
+        var statusText = document.getElementById("walletStatusText");
+        var statusAddr = document.getElementById("walletAddr");
+        var messageEl = document.getElementById("message");
+        var signBtn = document.getElementById("signBtn");
+        var signMsg = document.getElementById("signMsg");
+        var sigWrap = document.getElementById("sigWrap");
+        var sigEl = document.getElementById("signature");
+        var sigPlaceholder = document.getElementById("sigPlaceholder");
+        var addrWarn = document.getElementById("addrWarn");
+
+        var connectedAddress = null;
+        var providerKind = null; // "binance" | "unisat" | "okx"
+
+        function getProvider() {
+          if (window.binancew3w && window.binancew3w.bitcoin && typeof window.binancew3w.bitcoin.signMessage === "function") {
+            return { kind: "binance", name: "Binance Web3 Wallet", p: window.binancew3w.bitcoin };
+          }
+          if (window.unisat && typeof window.unisat.signMessage === "function") {
+            return {
+              kind: "unisat",
+              name: window.unisat.isBinance ? "Binance Web3 Wallet (via UniSat)" : "UniSat",
+              p: window.unisat
+            };
+          }
+          if (window.okxwallet && window.okxwallet.bitcoin && typeof window.okxwallet.bitcoin.signMessage === "function") {
+            return { kind: "okx", name: "OKX Wallet", p: window.okxwallet.bitcoin };
+          }
+          return null;
+        }
+
+        function setStatus(state, text, addr) {
+          statusBox.classList.remove("ok", "err");
+          if (state) statusBox.classList.add(state);
+          statusText.textContent = text;
+          if (addr) {
+            statusAddr.hidden = false;
+            statusAddr.textContent = addr;
+          } else {
+            statusAddr.hidden = true;
+            statusAddr.textContent = "";
+          }
+        }
+
+        function refreshStatus() {
+          var found = getProvider();
+          if (!found) {
+            setStatus("err", "Dompet Bitcoin tidak terdeteksi di browser ini. Buka halaman ini dari browser di dalam aplikasi Binance (tab Web3 / Discover), lalu muat ulang.", null);
+            return null;
+          }
+          if (connectedAddress) {
+            setStatus("ok", "Dompet terhubung: " + found.name + ".", connectedAddress);
+          } else {
+            setStatus("", "Dompet terdeteksi: " + found.name + ". Ketuk tombol tanda tangan di langkah 2 — dompet akan meminta izin koneksi dulu.", null);
+          }
+          return found;
+        }
+
+        function showMsg(el, kind, text) {
+          el.className = "msg show " + kind;
+          el.textContent = text;
+        }
+        function hideMsg(el) {
+          el.className = "msg";
+          el.textContent = "";
+        }
+
+        function messageAddress() {
+          var m = /(^|\n)Address:\s*(\S+)/.exec(messageEl.value);
+          return m ? m[2].trim() : null;
+        }
+
+        function checkAddressWarning() {
+          var addr = messageAddress();
+          if (addr && connectedAddress && addr.toLowerCase() !== connectedAddress.toLowerCase()) {
+            addrWarn.className = "msg show warn";
+            addrWarn.textContent = "Perhatian: alamat di pesan (" + addr + ") berbeda dari akun dompet yang terhubung (" + connectedAddress + "). SatSea akan menolak signature ini — ganti akun Bitcoin di dompet ke alamat yang sama dengan yang ada di pesan.";
+          } else if (addr && addr.toLowerCase() !== EXPECTED_ADDRESS.toLowerCase()) {
+            addrWarn.className = "msg show warn";
+            addrWarn.textContent = "Perhatian: alamat di pesan ini (" + addr + ") bukan alamat yang dapat spot Satlings (" + EXPECTED_ADDRESS + "). Pastikan pesan ini memang disalin dari halaman SatSea untuk dompet yang benar.";
+          } else {
+            hideMsg(addrWarn);
+          }
+        }
+
+        messageEl.addEventListener("input", checkAddressWarning);
+
+        function copyText(text, btn, doneLabel) {
+          function done() {
+            if (!btn) return;
+            var old = btn.textContent;
+            btn.textContent = doneLabel || "Tersalin ✓";
+            setTimeout(function () { btn.textContent = old; }, 2000);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+          } else {
+            fallback();
+          }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); } catch (e) { /* user can select manually */ }
+            document.body.removeChild(ta);
+          }
+        }
+
+        document.getElementById("copyMessage").addEventListener("click", function () {
+          copyText(messageEl.value, this);
+        });
+
+        document.getElementById("pasteMessage").addEventListener("click", function () {
+          var btn = this;
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(function (t) {
+              if (t && t.indexOf("SatSea sign-in") === 0) {
+                messageEl.value = t.replace(/\s+$/, "");
+                checkAddressWarning();
+                btn.textContent = "Pesan ditempel ✓";
+              } else if (t) {
+                messageEl.value = t.replace(/\s+$/, "");
+                checkAddressWarning();
+                btn.textContent = "Pesan ditempel ✓";
+              } else {
+                btn.textContent = "Clipboard kosong";
+              }
+              setTimeout(function () { btn.textContent = "Tempel pesan terbaru"; }, 2000);
+            }, function () {
+              btn.textContent = "Tidak bisa membaca clipboard — tempel manual di kolom";
+              setTimeout(function () { btn.textContent = "Tempel pesan terbaru"; }, 2600);
+            });
+          } else {
+            messageEl.focus();
+            messageEl.select();
+          }
+        });
+
+        document.getElementById("copySig").addEventListener("click", function () {
+          if (sigEl.value) copyText(sigEl.value, this);
+        });
+
+        sigEl.addEventListener("click", function () { sigEl.select(); });
+
+        async function connect(found) {
+          var p = found.p;
+          var accounts = null;
+          if (typeof p.requestAccounts === "function") {
+            accounts = await p.requestAccounts();
+          } else if (typeof p.connect === "function") {
+            var res = await p.connect();
+            accounts = res && res.address ? [res.address] : null;
+          } else if (typeof p.getAccounts === "function") {
+            accounts = await p.getAccounts();
+          }
+          if (accounts && accounts.length) {
+            connectedAddress = accounts[0];
+          }
+          return connectedAddress;
+        }
+
+        async function checkNetwork(found) {
+          try {
+            if (typeof found.p.getNetwork === "function") {
+              var net = await found.p.getNetwork();
+              if (net && String(net).toLowerCase() !== "livenet" && String(net).toLowerCase() !== "mainnet") {
+                return String(net);
+              }
+            }
+          } catch (e) { /* network check is advisory only */ }
+          return null;
+        }
+
+        signBtn.addEventListener("click", async function () {
+          hideMsg(signMsg);
+          var found = refreshStatus();
+          if (!found) {
+            showMsg(signMsg, "err", "Dompet tidak terdeteksi. Halaman ini harus dibuka dari browser di dalam aplikasi Binance supaya dompetnya bisa dipanggil. Buka aplikasi Binance → tab Web3 / Discover → buka alamat halaman ini di sana.");
+            return;
+          }
+          var message = messageEl.value.replace(/\s+$/, "");
+          if (!message) {
+            showMsg(signMsg, "err", "Kolom pesan masih kosong. Tempel dulu pesan terbaru dari SatSea di langkah 1.");
+            return;
+          }
+          signBtn.disabled = true;
+          signBtn.textContent = "Menunggu persetujuan di dompet…";
+          try {
+            if (!connectedAddress) {
+              await connect(found);
+            }
+            var wrongNet = await checkNetwork(found);
+            if (wrongNet) {
+              showMsg(signMsg, "warn", "Dompet sedang di jaringan \"" + wrongNet + "\", sedangkan SatSea memakai mainnet. Ganti jaringan Bitcoin di dompet ke mainnet dulu, lalu coba lagi.");
+              return;
+            }
+            checkAddressWarning();
+            var signature;
+            if (found.kind === "okx") {
+              // OKX Bitcoin provider: signMessage(address, message)
+              signature = await found.p.signMessage(connectedAddress || messageAddress() || "", message);
+            } else {
+              // Binance (dok. resmi) & UniSat: signMessage(message, "bip322-simple")
+              signature = await found.p.signMessage(message, "bip322-simple");
+            }
+            if (!signature || typeof signature !== "string") {
+              throw new Error("Dompet tidak mengembalikan signature.");
+            }
+            sigEl.value = signature;
+            sigWrap.classList.add("show");
+            sigPlaceholder.style.display = "none";
+            showMsg(signMsg, "ok", "Berhasil ditandatangani. Salin signature di langkah 3, lalu tempel ke kolom Signature di SatSea dan ketuk Sign in di sana.");
+            refreshStatus();
+            sigWrap.scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch (e) {
+            var detail = e && e.message ? e.message : String(e);
+            if (/reject|cancel|denied|user/i.test(detail)) {
+              showMsg(signMsg, "warn", "Tanda tangan dibatalkan di dompet. Ketuk tombolnya lagi kapan pun kamu siap, lalu setujui prompt-nya.");
+            } else {
+              showMsg(signMsg, "err", "Gagal meminta tanda tangan: " + detail);
+            }
+          } finally {
+            signBtn.disabled = false;
+            signBtn.textContent = "Tanda tangani dengan dompet Binance";
+          }
+        });
+
+        // Providers are often injected a moment after page load — poll briefly.
+        refreshStatus();
+        var tries = 0;
+        var timer = setInterval(function () {
+          tries++;
+          if (getProvider() || tries >= 10) {
+            clearInterval(timer);
+            refreshStatus();
+          }
+        }, 300);
+        if (window.binancew3w && window.binancew3w.bitcoin && typeof window.binancew3w.bitcoin.on === "function") {
+          try {
+            window.binancew3w.bitcoin.on("accountsChanged", function (accounts) {
+              connectedAddress = accounts && accounts.length ? accounts[0] : null;
+              refreshStatus();
+              checkAddressWarning();
+            });
+          } catch (e) { /* optional */ }
+        }
+      })();
+    </script>
+  </body>
+</html>
